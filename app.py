@@ -1,55 +1,70 @@
 import os
 import tkinter as tk
 from tkinter import filedialog, messagebox
+from PIL import Image
 
+# قائمة بأشهر صيغ الصور المدعومة
+SUPPORTED_FORMATS = ('.png', '.jpg', '.jpeg', '.bmp', '.gif', '.tiff', '.webp')
 
-def rename_ico_files():
-    # إخفاء النافذة الرئيسية الفارغة
-    root = tk.Tk()
-    root.withdraw()
-
+def start_conversion():
     # فتح نافذة لاختيار القرص أو المجلد
-    folder_selected = filedialog.askdirectory(
-        title="اختر القرص أو المجلد للبحث فيه"
-    )
+    target_folder = filedialog.askdirectory(title="اختر القرص أو المجلد للبحث عن الصور")
+    
+    if not target_folder:
+        return
 
-    if not folder_selected:
-        return  # الخروج إذا ألغى المستخدم الاختيار
+    converted_count = 0
+    error_count = 0
 
-    renamed_count = 0
+    # تحديث نص الحالة في الواجهة
+    status_label.config(text="جاري البحث والتحويل... يرجى الانتظار", fg="blue")
+    root.update()
 
-    # البحث في جميع المجلدات والمجلدات الفرعية
-    for dirpath, dirnames, filenames in os.walk(folder_selected):
-        counter = 1
+    # البحث في القرص وجميع المجلدات الفرعية
+    for foldername, subfolders, filenames in os.walk(target_folder):
         for filename in filenames:
-            # التحقق من أن الصيغة هي ico (بغض النظر عن حالة الأحرف)
-            if filename.lower().endswith(".ico"):
-                old_path = os.path.join(dirpath, filename)
+            # التحقق من أن الملف هو صورة بناءً على امتداده
+            if filename.lower().endswith(SUPPORTED_FORMATS):
+                file_path = os.path.join(foldername, filename)
+                
+                # تحديد مسار واسم ملف الأيقونة الجديد في نفس مكان الصورة الأصلية
+                base_name = os.path.splitext(filename)[0]
+                ico_path = os.path.join(foldername, f"{base_name}.ico")
 
-                # تخطي الملف إذا كان اسمه poster.ico بالفعل
-                if filename.lower() == "poster.ico":
+                # تخطي التحويل إذا كانت الأيقونة موجودة مسبقاً
+                if os.path.exists(ico_path):
                     continue
 
-                new_name = "poster.ico"
-                new_path = os.path.join(dirpath, new_name)
-
-                # إذا كان هناك ملف باسم poster.ico مسبقاً، يتم ترقيم الملفات الجديدة
-                while os.path.exists(new_path):
-                    new_name = f"poster_{counter}.ico"
-                    new_path = os.path.join(dirpath, new_name)
-                    counter += 1
-
                 try:
-                    os.rename(old_path, new_path)
-                    renamed_count += 1
+                    with Image.open(file_path) as img:
+                        # تحويل الصورة إلى نظام ألوان RGBA لدعم الشفافية والأيقونات بشكل سليم
+                        img = img.convert("RGBA")
+                        # حفظ الصورة بصيغة ICO مع تضمين المقاسات القياسية للأيقونات
+                        img.save(ico_path, format='ICO', sizes=[(256, 256), (128, 128), (64, 64), (32, 32), (16, 16)])
+                        converted_count += 1
                 except Exception as e:
-                    print(f"تعذر تغيير اسم {old_path}: {e}")
+                    # تجاهل الملفات التالفة أو التي لا يملك البرنامج صلاحية الوصول إليها (مثل مجلدات النظام)
+                    error_count += 1
 
-    # إظهار رسالة عند الانتهاء
+    status_label.config(text="اكتملت العملية!", fg="green")
     messagebox.showinfo(
-        "تمت العملية", f"تم تغيير اسم {renamed_count} ملف بنجاح إلى poster.ico"
+        "تم الانتهاء", 
+        f"تم تحويل {converted_count} صورة بنجاح إلى صيغة ICO.\n(تم تخطي {error_count} ملف بسبب الصلاحيات أو التلف)"
     )
 
+# إعداد الواجهة الرسومية البسيطة
+root = tk.Tk()
+root.title("محول الصور الشامل إلى ICO")
+root.geometry("400x200")
+root.resizable(False, False)
 
-if __name__ == "__main__":
-    rename_ico_files()
+title_label = tk.Label(root, text="تحويل جميع صور القرص إلى أيقونات (ICO)", font=("Arial", 12, "bold"))
+title_label.pack(pady=20)
+
+select_btn = tk.Button(root, text="اختر القرص أو المجلد وابدأ", command=start_conversion, font=("Arial", 11), bg="#0078D7", fg="white", padx=15, pady=8)
+select_btn.pack(pady=10)
+
+status_label = tk.Label(root, text="في انتظار اختيار المسار...", font=("Arial", 10), fg="gray")
+status_label.pack(pady=10)
+
+root.mainloop()
