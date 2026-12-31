@@ -16,7 +16,6 @@ class CopyApplication:
 
         self.source = ""
         self.targets = []
-
         self.replace_var = tk.BooleanVar(value=True)
 
         self.setup_style()
@@ -25,15 +24,11 @@ class CopyApplication:
     def setup_style(self):
         style = ttk.Style()
         style.theme_use("clam")
-
         style.configure("Treeview", font=("Arial", 11), rowheight=30)
-
         style.configure("Treeview.Heading", font=("Arial", 11, "bold"))
-
         style.configure("TProgressbar", thickness=18)
 
     def create_widgets(self):
-        # العنوان
         title = tk.Label(
             self.root,
             text="برنامج النسخ المتعدد",
@@ -43,7 +38,6 @@ class CopyApplication:
         )
         title.pack(pady=10)
 
-        # المصدر
         source_frame = tk.LabelFrame(
             self.root,
             text="  العنصر المصدر  ",
@@ -58,7 +52,7 @@ class CopyApplication:
             source_frame,
             text="لم يتم اختيار ملف أو مجلد",
             bg="white",
-            Fg="#777777",
+            fg="#777777",
             font=("Arial", 10),
             anchor="e",
         )
@@ -87,7 +81,6 @@ class CopyApplication:
             padx=15,
         ).pack(side="right", padx=5)
 
-        # المجلدات المستهدفة
         target_frame = tk.LabelFrame(
             self.root,
             text="  المجلدات المستهدفة  ",
@@ -149,7 +142,6 @@ class CopyApplication:
             font=("Arial", 10, "bold"),
         ).pack(side="right", padx=4)
 
-        # إعدادات النسخ
         settings = tk.LabelFrame(
             self.root,
             text="  إعدادات النسخ  ",
@@ -169,7 +161,6 @@ class CopyApplication:
             anchor="e",
         ).pack(fill="x")
 
-        # التقدم
         progress_frame = tk.Frame(self.root, bg="#f2f4f8")
         progress_frame.pack(fill="x", padx=20, pady=5)
 
@@ -185,7 +176,6 @@ class CopyApplication:
         self.progress = ttk.Progressbar(progress_frame, mode="determinate")
         self.progress.pack(fill="x", pady=4)
 
-        # زر بدء النسخ
         self.start_button = tk.Button(
             self.root,
             text="▶ بدء النسخ",
@@ -198,21 +188,18 @@ class CopyApplication:
         )
         self.start_button.pack(fill="x", padx=20, pady=(5, 15))
 
-    # اختيار ملف
     def select_file(self):
         path = filedialog.askopenfilename()
         if path:
             self.source = path
             self.source_label.config(text=path, fg="#15803d")
 
-    # اختيار مجلد
     def select_folder(self):
         path = filedialog.askdirectory()
         if path:
             self.source = path
             self.source_label.config(text=path, fg="#15803d")
 
-    # إضافة مجلد مستهدف واحد
     def add_target(self):
         path = filedialog.askdirectory()
         if path:
@@ -221,11 +208,9 @@ class CopyApplication:
                     "تنبيه", "هذا المجلد موجود بالفعل في القائمة"
                 )
                 return
-
             self.targets.append(path)
             self.target_list.insert(tk.END, path)
 
-    # إضافة مجلدات متعددة دفعة واحدة
     def add_multiple_targets(self):
         parent = filedialog.askdirectory(
             title="اختر المجلد الرئيسي الذي يحتوي على المجلدات المستهدفة"
@@ -270,12 +255,10 @@ class CopyApplication:
 
         def confirm():
             selected = [lb.get(i) for i in lb.curselection()]
-            added = 0
             for item in selected:
                 if item not in self.targets:
                     self.targets.append(item)
                     self.target_list.insert(tk.END, item)
-                    added += 1
             win.destroy()
 
         btn_f = tk.Frame(win, bg="#f2f4f8")
@@ -299,44 +282,35 @@ class CopyApplication:
             command=confirm,
         ).pack(side="right", padx=5)
 
-    # حذف المجلد المحدد
     def remove_target(self):
         selected = self.target_list.curselection()
         if not selected:
             messagebox.showwarning("تنبيه", "يرجى تحديد مجلد لحذفه")
             return
-
         for index in reversed(selected):
             self.target_list.delete(index)
             self.targets.pop(index)
 
-    # مسح القائمة
     def clear_targets(self):
         self.targets.clear()
         self.target_list.delete(0, tk.END)
 
-    # بدء النسخ
     def start_copy(self):
         if not self.source:
             messagebox.showwarning("تنبيه", "يرجى اختيار الملف أو المجلد المصدر")
             return
-
         if not os.path.exists(self.source):
             messagebox.showerror("خطأ", "المصدر المحدد غير موجود")
             return
-
         if not self.targets:
             messagebox.showwarning(
                 "تنبيه", "يرجى إضافة مجلد مستهدف واحد على الأقل"
             )
             return
 
-        # منع النسخ إلى داخل المصدر أو إلى نفس المصدر
         source = os.path.realpath(self.source)
-
         for target in self.targets:
             target_real = os.path.realpath(target)
-
             if target_real == source or (
                 os.path.isdir(source)
                 and os.path.commonpath([source, target_real]) == source
@@ -350,4 +324,16 @@ class CopyApplication:
 
         self.start_button.config(state="disabled")
         self.progress["value"] = 0
+        threading.Thread(target=self.copy_worker, daemon=True).start()
 
+    def copy_worker(self):
+        success = 0
+        failed = 0
+        errors = []
+        total = len(self.targets)
+
+        for index, target in enumerate(self.targets, 1):
+            try:
+                source = self.source
+                if os.path.isfile(source):
+                
