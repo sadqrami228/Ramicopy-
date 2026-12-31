@@ -1,4 +1,4 @@
-import os, shutil, threading, tkinter as tk
+import os, shutil, stat, subprocess, threading, tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 class CopyApplication:
@@ -14,8 +14,6 @@ class CopyApplication:
 
     def build_ui(self):
         tk.Label(self.root, text="برنامج النسخ المتعدد", font=("Arial", 18, "bold"), bg="#f2f4f8", fg="#17365d").pack(pady=8)
-        
-        # زر بدء النسخ في الأعلى والأسفل لضمان ظهوره دائماً
         self.start_btn = tk.Button(self.root, text="▶ بدء عملية النسخ الآن", command=self.start_copy, bg="#16a34a", fg="white", font=("Arial", 13, "bold"), pady=8, cursor="hand2")
         self.start_btn.pack(fill="x", padx=20, pady=5)
 
@@ -101,16 +99,25 @@ class CopyApplication:
         self.start_btn.config(state="disabled"); self.prog["value"] = 0
         threading.Thread(target=self.worker, daemon=True).start()
 
+    def force_copy(self, src, dst):
+        if os.path.exists(dst):
+            if not self.replace_var.get():
+                raise FileExistsError("موجود بالفعل")
+            subprocess.run(["attrib", "-S", "-H", "-R", dst], shell=True, creationflags=0x08000000)
+            os.chmod(dst, stat.S_IWRITE)
+            os.remove(dst)
+        shutil.copy2(src, dst)
+
     def worker(self):
         ok, fail, errs, tot = 0, 0, [], len(self.targets)
         for idx, t in enumerate(self.targets, 1):
             try:
                 s = self.source
                 d = os.path.join(t, os.path.basename(os.path.normpath(s)))
-                if os.path.exists(d) and not self.replace_var.get():
-                    raise FileExistsError("موجود بالفعل")
-                if os.path.isfile(s): shutil.copy2(s, d)
-                else: shutil.copytree(s, d, dirs_exist_ok=True, copy_function=shutil.copy2)
+                if os.path.isfile(s):
+                    self.force_copy(s, d)
+                else:
+                    shutil.copytree(s, d, dirs_exist_ok=True, copy_function=self.force_copy)
                 ok += 1
             except Exception as e:
                 fail += 1; errs.append(f"{t}: {e}")
