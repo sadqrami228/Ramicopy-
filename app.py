@@ -329,4 +329,4 @@ class CopyApplication:
 
                 if os.path.isfile(self.source):
                     if os.path.exists(dest_path) and not self.overwrite_var.get():
-                    
+                        
