@@ -21,7 +21,6 @@ class CopyApplication:
         self.create_widgets()
 
     def create_widgets(self):
-        # العنوان الرئيسي
         title_lbl = tk.Label(
             self.root,
             text="برنامج النسخ المتعدد",
@@ -31,7 +30,6 @@ class CopyApplication:
         )
         title_lbl.pack(pady=(15, 10))
 
-        # --- قسم العنصر المصدر ---
         src_frame = tk.LabelFrame(
             self.root,
             text=" العنصر المصدر ",
@@ -80,7 +78,6 @@ class CopyApplication:
             command=self.select_source_file,
         ).pack(side="right", padx=5)
 
-        # --- قسم المجلدات المستهدفة ---
         tgt_frame = tk.LabelFrame(
             self.root,
             text=" المجلدات المستهدفة ",
@@ -153,7 +150,6 @@ class CopyApplication:
             command=self.clear_list,
         ).pack(side="right", padx=4)
 
-        # --- قسم إعدادات النسخ والتنفيذ ---
         opt_frame = tk.LabelFrame(
             self.root,
             text=" إعدادات النسخ والتنفيذ ",
@@ -187,7 +183,6 @@ class CopyApplication:
         )
         self.status_lbl.pack(anchor="e", pady=(0, 8))
 
-        # زر بدء النسخ الكبير والواضح
         self.start_btn = tk.Button(
             opt_frame,
             text="▶ بدء عملية النسخ الآن",
@@ -221,7 +216,6 @@ class CopyApplication:
             self.target_listbox.insert(tk.END, path)
 
     def add_multiple_folders(self):
-        # نافذة مخصصة تتيح اختيار مجلد رئيسي وتحديد عدة مجلدات فرعية بداخله دفعة واحدة
         parent = filedialog.askdirectory(
             title="اختر المجلد الأب الذي يحتوي على المجلدات المستهدفة"
         )
@@ -329,4 +323,9 @@ class CopyApplication:
 
                 if os.path.isfile(self.source):
                     if os.path.exists(dest_path) and not self.overwrite_var.get():
-                        
+                        pass
+                    else:
+                        shutil.copy2(self.source, dest_path)
+                        success_count += 1
+                elif os.path.isdir(self.source):
+                    if os.path.exists(dest_path):
