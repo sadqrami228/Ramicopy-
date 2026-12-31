@@ -1,491 +1,332 @@
 import os
 import shutil
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-import threading
 
 
 class CopyApplication:
+
     def __init__(self, root):
         self.root = root
         self.root.title("برنامج النسخ المتعدد")
-        self.root.geometry("750x570")
-        self.root.minsize(650, 500)
+        self.root.geometry("780x680")
+        self.root.minsize(680, 620)
         self.root.configure(bg="#f2f4f8")
 
         self.source = ""
         self.targets = []
+        self.overwrite_var = tk.BooleanVar(value=True)
 
-        self.replace_var = tk.BooleanVar(value=True)
-
-        self.setup_style()
         self.create_widgets()
 
-    def setup_style(self):
-        style = ttk.Style()
-        style.theme_use("clam")
-
-        style.configure(
-            "Treeview",
-            font=("Arial", 11),
-            rowheight=30
-        )
-
-        style.configure(
-            "Treeview.Heading",
-            font=("Arial", 11, "bold")
-        )
-
-        style.configure(
-            "TProgressbar",
-            thickness=18
-        )
-
     def create_widgets(self):
-
-        # العنوان
-        title = tk.Label(
+        # العنوان الرئيسي
+        title_lbl = tk.Label(
             self.root,
             text="برنامج النسخ المتعدد",
-            font=("Arial", 22, "bold"),
+            font=("Tahoma", 18, "bold"),
             bg="#f2f4f8",
-            fg="#17365d"
+            fg="#1e293b",
         )
-        title.pack(pady=15)
+        title_lbl.pack(pady=(15, 10))
 
-        # المصدر
-        source_frame = tk.LabelFrame(
+        # --- قسم العنصر المصدر ---
+        src_frame = tk.LabelFrame(
             self.root,
-            text="  العنصر المصدر  ",
-            font=("Arial", 12, "bold"),
-            bg="white",
-            padx=12,
-            pady=12
+            text=" العنصر المصدر ",
+            font=("Tahoma", 11, "bold"),
+            bg="#f2f4f8",
+            fg="#334155",
+            padx=15,
+            pady=10,
         )
-        source_frame.pack(fill="x", padx=20, pady=8)
+        src_frame.pack(fill="x", padx=20, pady=5)
 
-        self.source_label = tk.Label(
-            source_frame,
-            text="لم يتم اختيار ملف أو مجلد",
-            bg="white",
-            fg="#777777",
-            font=("Arial", 10),
-            anchor="e"
+        self.src_label = tk.Label(
+            src_frame,
+            text="لم يتم اختيار ملف أو مجلد بعد...",
+            font=("Tahoma", 10),
+            bg="#ffffff",
+            fg="#475569",
+            relief="sunken",
+            anchor="e",
+            padx=10,
+            pady=6,
         )
-        self.source_label.pack(fill="x", pady=5)
+        self.src_label.pack(fill="x", pady=(0, 8))
 
-        buttons = tk.Frame(source_frame, bg="white")
-        buttons.pack(fill="x")
+        src_btns = tk.Frame(src_frame, bg="#f2f4f8")
+        src_btns.pack(anchor="e")
 
         tk.Button(
-            buttons,
-            text="اختيار ملف",
-            command=self.select_file,
-            bg="#2563eb",
-            fg="white",
-            font=("Arial", 10, "bold"),
-            padx=15
-        ).pack(side="right", padx=5)
-
-        tk.Button(
-            buttons,
+            src_btns,
             text="اختيار مجلد",
-            command=self.select_folder,
-            bg="#0f766e",
+            font=("Tahoma", 10, "bold"),
+            bg="#10b981",
             fg="white",
-            font=("Arial", 10, "bold"),
-            padx=15
+            padx=15,
+            pady=4,
+            command=self.select_source_folder,
+        ).pack(side="right", padx=5)
+        tk.Button(
+            src_btns,
+            text="اختيار ملف",
+            font=("Tahoma", 10, "bold"),
+            bg="#3b82f6",
+            fg="white",
+            padx=15,
+            pady=4,
+            command=self.select_source_file,
         ).pack(side="right", padx=5)
 
-        # المجلدات المستهدفة
-        target_frame = tk.LabelFrame(
+        # --- قسم المجلدات المستهدفة ---
+        tgt_frame = tk.LabelFrame(
             self.root,
-            text="  المجلدات المستهدفة  ",
-            font=("Arial", 12, "bold"),
-            bg="white",
-            padx=12,
-            pady=10
+            text=" المجلدات المستهدفة ",
+            font=("Tahoma", 11, "bold"),
+            bg="#f2f4f8",
+            fg="#334155",
+            padx=15,
+            pady=10,
         )
-        target_frame.pack(
-            fill="both",
-            expand=True,
-            padx=20,
-            pady=8
-        )
+        tgt_frame.pack(fill="both", expand=True, padx=20, pady=5)
 
-        self.target_list = tk.Listbox(
-            target_frame,
-            font=("Arial", 11),
-            height=8,
+        list_container = tk.Frame(tgt_frame, bg="#f2f4f8")
+        list_container.pack(fill="both", expand=True)
+
+        scrollbar = tk.Scrollbar(list_container)
+        scrollbar.pack(side="left", fill="y")
+
+        self.target_listbox = tk.Listbox(
+            list_container,
+            font=("Tahoma", 10),
+            selectmode=tk.EXTENDED,
             justify="right",
-            selectmode=tk.SINGLE,
-            bg="#fafafa",
-            selectbackground="#2563eb",
-            activestyle="none"
+            yscrollcommand=scrollbar.set,
+            height=8,
         )
-        self.target_list.pack(
-            fill="both",
-            expand=True,
-            pady=8
-        )
+        self.target_listbox.pack(fill="both", expand=True)
+        scrollbar.config(command=self.target_listbox.yview)
 
-        target_buttons = tk.Frame(
-            target_frame,
-            bg="white"
-        )
-        target_buttons.pack(fill="x")
+        tgt_btns = tk.Frame(tgt_frame, bg="#f2f4f8")
+        tgt_btns.pack(fill="x", pady=(8, 0))
 
         tk.Button(
-            target_buttons,
-            text="إضافة مجلد",
-            command=self.add_target,
+            tgt_btns,
+            text="إضافة مجلدات (تحديد متعدد)",
+            font=("Tahoma", 10, "bold"),
             bg="#2563eb",
             fg="white",
-            font=("Arial", 10, "bold")
+            padx=12,
+            pady=4,
+            command=self.add_multiple_folders,
         ).pack(side="right", padx=4)
-
         tk.Button(
-            target_buttons,
-            text="حذف المحدد",
-            command=self.remove_target,
-            bg="#dc2626",
+            tgt_btns,
+            text="إضافة مجلد واحد",
+            font=("Tahoma", 10),
+            bg="#0284c7",
             fg="white",
-            font=("Arial", 10, "bold")
+            padx=12,
+            pady=4,
+            command=self.add_single_folder,
         ).pack(side="right", padx=4)
-
         tk.Button(
-            target_buttons,
+            tgt_btns,
+            text="حذف المحدد",
+            font=("Tahoma", 10, "bold"),
+            bg="#ef4444",
+            fg="white",
+            padx=12,
+            pady=4,
+            command=self.remove_selected,
+        ).pack(side="right", padx=4)
+        tk.Button(
+            tgt_btns,
             text="مسح القائمة",
-            command=self.clear_targets,
+            font=("Tahoma", 10),
             bg="#64748b",
             fg="white",
-            font=("Arial", 10, "bold")
+            padx=12,
+            pady=4,
+            command=self.clear_list,
         ).pack(side="right", padx=4)
 
-        # إعدادات النسخ
-        settings = tk.LabelFrame(
+        # --- قسم إعدادات النسخ والتنفيذ ---
+        opt_frame = tk.LabelFrame(
             self.root,
-            text="  إعدادات النسخ  ",
-            font=("Arial", 12, "bold"),
-            bg="white",
-            padx=10,
-            pady=10
+            text=" إعدادات النسخ والتنفيذ ",
+            font=("Tahoma", 11, "bold"),
+            bg="#f2f4f8",
+            fg="#334155",
+            padx=15,
+            pady=10,
         )
-        settings.pack(fill="x", padx=20, pady=5)
+        opt_frame.pack(fill="x", padx=20, pady=(5, 15))
 
         tk.Checkbutton(
-            settings,
-            text="استبدال الملفات تلقائيًا في حال وجود تطابق",
-            variable=self.replace_var,
-            bg="white",
-            font=("Arial", 11),
-            anchor="e"
-        ).pack(fill="x")
-
-        # التقدم
-        progress_frame = tk.Frame(
-            self.root,
-            bg="#f2f4f8"
-        )
-        progress_frame.pack(fill="x", padx=20, pady=8)
-
-        self.status_label = tk.Label(
-            progress_frame,
-            text="جاهز للنسخ",
+            opt_frame,
+            text="استبدال الملفات تلقائياً في حال وجود تطابق",
+            variable=self.overwrite_var,
+            font=("Tahoma", 10),
             bg="#f2f4f8",
-            font=("Arial", 10),
-            anchor="e"
-        )
-        self.status_label.pack(fill="x")
+        ).pack(anchor="e")
 
         self.progress = ttk.Progressbar(
-            progress_frame,
-            mode="determinate"
+            opt_frame, orient="horizontal", mode="determinate"
         )
-        self.progress.pack(fill="x", pady=5)
+        self.progress.pack(fill="x", pady=(8, 4))
 
-        # زر بدء النسخ
-        self.start_button = tk.Button(
-            self.root,
-            text="بدء النسخ",
-            command=self.start_copy,
+        self.status_lbl = tk.Label(
+            opt_frame,
+            text="جاهز للنسخ",
+            font=("Tahoma", 10, "bold"),
+            bg="#f2f4f8",
+            fg="#0f172a",
+        )
+        self.status_lbl.pack(anchor="e", pady=(0, 8))
+
+        # زر بدء النسخ الكبير والواضح
+        self.start_btn = tk.Button(
+            opt_frame,
+            text="▶ بدء عملية النسخ الآن",
+            font=("Tahoma", 13, "bold"),
             bg="#16a34a",
             fg="white",
-            font=("Arial", 14, "bold"),
-            height=2,
-            cursor="hand2"
+            activebackground="#15803d",
+            activeforeground="white",
+            pady=10,
+            cursor="hand2",
+            command=self.start_copy_thread,
         )
-        self.start_button.pack(
-            fill="x",
-            padx=20,
-            pady=12
-        )
+        self.start_btn.pack(fill="x")
 
-    # اختيار ملف
-    def select_file(self):
-        path = filedialog.askopenfilename()
-
+    def select_source_file(self):
+        path = filedialog.askopenfilename(title="اختر الملف المراد نسخه")
         if path:
             self.source = path
-            self.source_label.config(
-                text=path,
-                fg="#15803d"
-            )
+            self.src_label.config(text=path, fg="#0f172a")
 
-    # اختيار مجلد
-    def select_folder(self):
-        path = filedialog.askdirectory()
-
+    def select_source_folder(self):
+        path = filedialog.askdirectory(title="اختر المجلد المراد نسخه")
         if path:
             self.source = path
-            self.source_label.config(
-                text=path,
-                fg="#15803d"
-            )
+            self.src_label.config(text=path, fg="#0f172a")
 
-    # إضافة مجلد مستهدف
-    def add_target(self):
-        path = filedialog.askdirectory()
-
-        if path:
-            if path in self.targets:
-                messagebox.showwarning(
-                    "تنبيه",
-                    "هذا المجلد موجود بالفعل في القائمة"
-                )
-                return
-
+    def add_single_folder(self):
+        path = filedialog.askdirectory(title="اختر المجلد المستهدف")
+        if path and path not in self.targets:
             self.targets.append(path)
-            self.target_list.insert(tk.END, path)
+            self.target_listbox.insert(tk.END, path)
 
-    # حذف المجلد المحدد
-    def remove_target(self):
-        selected = self.target_list.curselection()
-
-        if not selected:
-            messagebox.showwarning(
-                "تنبيه",
-                "يرجى تحديد مجلد لحذفه"
-            )
+    def add_multiple_folders(self):
+        # نافذة مخصصة تتيح اختيار مجلد رئيسي وتحديد عدة مجلدات فرعية بداخله دفعة واحدة
+        parent = filedialog.askdirectory(
+            title="اختر المجلد الأب الذي يحتوي على المجلدات المستهدفة"
+        )
+        if not parent:
             return
 
-        index = selected[0]
+        subfolders = [
+            f.path
+            for f in os.scandir(parent)
+            if f.is_dir() and not f.name.startswith(".")
+        ]
+        if not subfolders:
+            if parent not in self.targets:
+                self.targets.append(parent)
+                self.target_listbox.insert(tk.END, parent)
+            return
 
-        self.target_list.delete(index)
-        self.targets.pop(index)
+        win = tk.Toplevel(self.root)
+        win.title("حدد المجلدات المستهدفة")
+        win.geometry("500x420")
+        win.configure(bg="#f2f4f8")
+        win.grab_set()
 
-    # مسح القائمة
-    def clear_targets(self):
+        tk.Label(
+            win,
+            text="حدد المجلدات المطلوبة (اضغط Ctrl أو اسحب للتحديد المتعدد):",
+            font=("Tahoma", 10, "bold"),
+            bg="#f2f4f8",
+        ).pack(pady=10)
+
+        lb = tk.Listbox(
+            win, selectmode=tk.EXTENDED, font=("Tahoma", 10), justify="right"
+        )
+        lb.pack(fill="both", expand=True, padx=15, pady=5)
+
+        for sf in sorted(subfolders):
+            lb.insert(tk.END, sf)
+
+        def select_all():
+            lb.select_set(0, tk.END)
+
+        def confirm():
+            selected = [lb.get(i) for i in lb.curselection()]
+            for item in selected:
+                if item not in self.targets:
+                    self.targets.append(item)
+                    self.target_listbox.insert(tk.END, item)
+            win.destroy()
+
+        btn_f = tk.Frame(win, bg="#f2f4f8")
+        btn_f.pack(pady=10)
+        tk.Button(
+            btn_f,
+            text="تحديد الكل",
+            font=("Tahoma", 10),
+            bg="#64748b",
+            fg="white",
+            padx=12,
+            command=select_all,
+        ).pack(side="right", padx=5)
+        tk.Button(
+            btn_f,
+            text="إضافة المحدد للقائمة",
+            font=("Tahoma", 10, "bold"),
+            bg="#16a34a",
+            fg="white",
+            padx=15,
+            command=confirm,
+        ).pack(side="right", padx=5)
+
+    def remove_selected(self):
+        selected = list(self.target_listbox.curselection())
+        for idx in reversed(selected):
+            self.target_listbox.delete(idx)
+            del self.targets[idx]
+
+    def clear_list(self):
+        self.target_listbox.delete(0, tk.END)
         self.targets.clear()
-        self.target_list.delete(0, tk.END)
 
-    # بدء النسخ
-    def start_copy(self):
-
+    def start_copy_thread(self):
         if not self.source:
-            messagebox.showwarning(
-                "تنبيه",
-                "يرجى اختيار الملف أو المجلد المصدر"
-            )
+            messagebox.showwarning("تنبيه", "يرجى اختيار الملف أو المجلد المصدر أولاً!")
             return
-
-        if not os.path.exists(self.source):
-            messagebox.showerror(
-                "خطأ",
-                "المصدر المحدد غير موجود"
-            )
-            return
-
         if not self.targets:
-            messagebox.showwarning(
-                "تنبيه",
-                "يرجى إضافة مجلد مستهدف واحد على الأقل"
-            )
+            messagebox.showwarning("تنبيه", "يرجى إضافة مجلد مستهدف واحد على الأقل!")
             return
 
-        # منع النسخ إلى داخل المصدر أو إلى نفس المصدر
-        source = os.path.realpath(self.source)
+        self.start_btn.config(state="disabled")
+        threading.Thread(target=self.run_copy, daemon=True).start()
 
-        for target in self.targets:
-            target_real = os.path.realpath(target)
-
-            if (
-                target_real == source
-                or (
-                    os.path.isdir(source)
-                    and os.path.commonpath(
-                        [source, target_real]
-                    ) == source
-                )
-            ):
-                messagebox.showerror(
-                    "خطأ",
-                    "لا يمكن النسخ إلى المصدر نفسه أو إلى مجلد داخله:\n"
-                    + target
-                )
-                return
-
-        self.start_button.config(state="disabled")
-        self.progress["value"] = 0
-
-        threading.Thread(
-            target=self.copy_worker,
-            daemon=True
-        ).start()
-
-    # تنفيذ النسخ
-    def copy_worker(self):
-
-        success = 0
-        failed = 0
-        errors = []
-
+    def run_copy(self):
         total = len(self.targets)
+        self.progress["maximum"] = total
+        self.progress["value"] = 0
+        success_count = 0
 
-        for index, target in enumerate(self.targets, 1):
-
+        for i, target_dir in enumerate(self.targets, start=1):
             try:
-                source = self.source
-
-                if os.path.isfile(source):
-
-                    destination = os.path.join(
-                        target,
-                        os.path.basename(source)
-                    )
-
-                    if os.path.exists(destination):
-                        if self.replace_var.get():
-                            shutil.copy2(
-                                source,
-                                destination
-                            )
-                        else:
-                            raise FileExistsError(
-                                "الملف موجود بالفعل"
-                            )
-                    else:
-                        shutil.copy2(
-                            source,
-                            destination
-                        )
-
-                elif os.path.isdir(source):
-
-                    destination = os.path.join(
-                        target,
-                        os.path.basename(
-                            os.path.normpath(source)
-                        )
-                    )
-
-                    if os.path.exists(destination):
-
-                        if self.replace_var.get():
-                            shutil.copytree(
-                                source,
-                                destination,
-                                dirs_exist_ok=True,
-                                copy_function=shutil.copy2
-                            )
-                        else:
-                            raise FileExistsError(
-                                "المجلد موجود بالفعل"
-                            )
-
-                    else:
-                        shutil.copytree(
-                            source,
-                            destination,
-                            copy_function=shutil.copy2
-                        )
-
-                success += 1
-
-            except Exception as error:
-                failed += 1
-                errors.append(
-                    f"{target}: {error}"
+                self.status_lbl.config(
+                    text=f"جاري النسخ إلى ({i}/{total}): {os.path.basename(target_dir)}"
                 )
+                base_name = os.path.basename(self.source)
+                dest_path = os.path.join(target_dir, base_name)
 
-            percentage = (index / total) * 100
-
-            self.root.after(
-                0,
-                self.update_progress,
-                percentage,
-                index,
-                total
-            )
-
-        self.root.after(
-            0,
-            self.finish_copy,
-            success,
-            failed,
-            errors
-        )
-
-    # تحديث شريط التقدم
-    def update_progress(
-        self,
-        percentage,
-        current,
-        total
-    ):
-
-        self.progress["value"] = percentage
-
-        self.status_label.config(
-            text=f"جاري النسخ: {current} من {total}"
-        )
-
-    # الانتهاء
-    def finish_copy(
-        self,
-        success,
-        failed,
-        errors
-    ):
-
-        self.start_button.config(state="normal")
-
-        self.status_label.config(
-            text="اكتملت عملية النسخ"
-        )
-
-        result = (
-            "تم الانتهاء من عملية النسخ!\n\n"
-            f"العمليات الناجحة: {success}\n"
-            f"العمليات الفاشلة: {failed}"
-        )
-
-        if errors:
-            result += "\n\nتفاصيل الأخطاء:\n"
-            result += "\n".join(errors[:10])
-
-            if len(errors) > 10:
-                result += (
-                    f"\n... وهناك {len(errors) - 10} أخطاء أخرى"
-                )
-
-        if failed:
-            messagebox.showwarning(
-                "نتيجة النسخ",
-                result
-            )
-        else:
-            messagebox.showinfo(
-                "نجاح",
-                result
-            )
-
-
-# تشغيل البرنامج
-if __name__ == "__main__":
-
-    root = tk.Tk()
-
-    app = CopyApplication(root)
-
-    root.mainloop()
+                if os.path.isfile(self.source):
+                    if os.path.exists(dest_path) and not self.overwrite_var.get():
+                    
